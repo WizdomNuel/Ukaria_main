@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the application",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["student", "teacher", "parent", "admin"] },
+        "createdAt": { "type": "timestamp" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "avatar": { "type": "string" },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "canHostLive": { "type": "boolean" },
+            "canCreateCourses": { "type": "boolean" }
+          }
+        }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A chat message",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "senderId": { "type": "string" },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["text", "senderId", "createdAt"]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "An assignment created by a teacher",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "course": { "type": "string" },
+        "dueDate": { "type": "timestamp" },
+        "type": { "type": "string", "enum": ["worksheet", "report", "essay", "quiz", "other"] },
+        "points": { "type": "number" },
+        "teacherId": { "type": "string" },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["title", "course", "dueDate", "type", "points", "teacherId", "createdAt"]
+    },
+    "Submission": {
+      "title": "Submission",
+      "description": "A student's submission for an assignment",
+      "type": "object",
+      "properties": {
+        "assignmentId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "comment": { "type": "string" },
+        "status": { "type": "string", "enum": ["submitted", "graded"] },
+        "grade": { "type": "string" },
+        "submittedAt": { "type": "timestamp" }
+      },
+      "required": ["assignmentId", "studentId", "status", "submittedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A financial transaction for a teacher",
+      "type": "object",
+      "properties": {
+        "teacherId": { "type": "string" },
+        "type": { "type": "string", "enum": ["earning", "withdrawal"] },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["completed", "pending", "failed"] },
+        "description": { "type": "string" },
+        "date": { "type": "timestamp" }
+      },
+      "required": ["teacherId", "type", "amount", "status", "description", "date"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "A platform-wide announcement",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "author": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "teacher"] },
+        "date": { "type": "timestamp" }
+      },
+      "required": ["title", "content", "author", "role", "date"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Users collection"
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Global chat messages"
+    },
+    "/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "Assignments collection"
+    },
+    "/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/Submission" },
+      "description": "Submissions collection"
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Transactions collection"
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Announcements collection"
+    }
+  }
+}

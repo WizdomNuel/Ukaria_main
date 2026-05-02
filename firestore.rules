@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "wisdomnuelmmesoma@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isTeacher() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+
+    function isStudent() {
+      return isAuthenticated() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student';
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role']) &&
+             data.uid is string &&
+             data.email is string &&
+             data.role in ['student', 'teacher', 'parent', 'admin'] &&
+             (!('status' in data) || data.status in ['active', 'inactive']) &&
+             (!('avatar' in data) || data.avatar is string) &&
+             (!('permissions' in data) || (data.permissions is map && 
+               (!('canHostLive' in data.permissions) || data.permissions.canHostLive is bool) &&
+               (!('canCreateCourses' in data.permissions) || data.permissions.canCreateCourses is bool)
+             ));
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['text', 'senderId', 'createdAt']) &&
+             data.text is string && data.text.size() > 0 && data.text.size() < 2000 &&
+             data.senderId is string &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidAssignment(data) {
+      return data.keys().hasAll(['title', 'course', 'dueDate', 'type', 'points', 'teacherId', 'createdAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.course is string && data.course.size() > 0 && data.course.size() < 100 &&
+             data.dueDate is timestamp &&
+             data.type in ['worksheet', 'report', 'essay', 'quiz', 'other'] &&
+             data.points is number && data.points >= 0 && data.points <= 1000 &&
+             data.teacherId is string &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidSubmission(data) {
+      return data.keys().hasAll(['assignmentId', 'studentId', 'status', 'submittedAt']) &&
+             data.assignmentId is string &&
+             data.studentId is string &&
+             data.status in ['submitted', 'graded'] &&
+             data.submittedAt is timestamp &&
+             (!('fileUrl' in data) || (data.fileUrl is string && data.fileUrl.size() < 1000)) &&
+             (!('comment' in data) || (data.comment is string && data.comment.size() < 2000)) &&
+             (!('grade' in data) || (data.grade is string && data.grade.size() < 50));
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['teacherId', 'type', 'amount', 'status', 'description', 'date']) &&
+             data.teacherId is string &&
+             data.type in ['earning', 'withdrawal'] &&
+             data.amount is number &&
+             data.status in ['completed', 'pending', 'failed'] &&
+             data.description is string && data.description.size() < 500 &&
+             data.date is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'content', 'author', 'role', 'date']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 5000 &&
+             data.author is string && data.author.size() > 0 && data.author.size() < 100 &&
+             data.role in ['admin', 'teacher'] &&
+             data.date is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    
+    match /users/{userId} {
+      allow read: if isAuthenticated(); // Allow users to read profiles for chat/display
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.uid == userId && (request.resource.data.role == 'student' || isAdmin());
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /messages/{messageId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidMessage(request.resource.data) && request.resource.data.senderId == request.auth.uid;
+      allow update: if false; // Messages are immutable
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.senderId == request.auth.uid);
+    }
+
+    match /assignments/{assignmentId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher() && isValidAssignment(request.resource.data) && request.resource.data.teacherId == request.auth.uid;
+      allow update: if isTeacher() && isValidAssignment(request.resource.data) && resource.data.teacherId == request.auth.uid && request.resource.data.teacherId == resource.data.teacherId;
+      allow delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
+    }
+
+    match /submissions/{submissionId} {
+      allow read: if isAuthenticated() && (resource.data.studentId == request.auth.uid || isTeacher() || isAdmin());
+      allow create: if isStudent() && isValidSubmission(request.resource.data) && request.resource.data.studentId == request.auth.uid && request.resource.data.status == 'submitted';
+      allow update: if (isStudent() && isValidSubmission(request.resource.data) && resource.data.studentId == request.auth.uid && request.resource.data.studentId == resource.data.studentId && request.resource.data.status == 'submitted') || 
+                       (isTeacher() && isValidSubmission(request.resource.data) && request.resource.data.studentId == resource.data.studentId && request.resource.data.assignmentId == resource.data.assignmentId);
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated() && (resource.data.teacherId == request.auth.uid || isAdmin());
+      allow create: if isTeacher() && isValidTransaction(request.resource.data) && request.resource.data.teacherId == request.auth.uid && request.resource.data.type == 'withdrawal' && request.resource.data.status == 'pending';
+      allow update: if isAdmin(); // Only admins can update transaction status
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if isAuthenticated();
+      allow create: if (isAdmin() || isTeacher()) && isValidAnnouncement(request.resource.data);
+      allow update: if (isAdmin() || isTeacher()) && isValidAnnouncement(request.resource.data);
+      allow delete: if isAdmin() || isTeacher();
+    }
+  }
+}
