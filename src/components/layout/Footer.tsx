@@ -8,7 +8,7 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
           <div className="lg:col-span-2">
             <Link to="/" className="flex items-center gap-2 mb-4">
-              <Logo className="h-8" />
+              <Logo className="h-16" />
             </Link>
             <p className="text-sm text-muted-foreground mt-4">
               Empowering African students and teachers with world-class digital learning tools.
